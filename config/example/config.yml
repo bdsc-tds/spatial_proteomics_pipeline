@@ -83,8 +83,9 @@ xenium_alignment:
 
 cell_type_annotation:
   methods: [tacit, virtues]  # one rule file each (workflow/rules/_cell_type_annotation/{method}.smk); virtues labels every mask (cell_type_annotation: virtues: seg_methods, default all) and the Xenium cells
-  # Xenium segmentation (processed/segmentation/{seg} of xenium_analysis_pipeline) whose cells also get
-  # cell types and embeddings, for panels with _technology: xenium
+  # Xenium segmentation(s) (processed/segmentation/{seg} of xenium_analysis_pipeline) whose cells also get
+  # cell types and embeddings, for panels with _technology: xenium; one name or a list (e.g. [10x_mm_5um, 10x_5um]),
+  # each written to xenium_{seg}/ folders
   xenium_segmentation: 10x_mm_5um
   # signature per panel: signatures/{panel}.csv next to this file (cell_type, then one column per marker)
   tacit:

@@ -5,23 +5,15 @@
 # (_dimensionality_reduction/xenium_cells.smk)
 
 # variables defined in other .smk files:
-# os:                 imported in Snakefile
 # results:            defined in Snakefile
 # script:             defined in Snakefile
 # step_seg_methods:   defined in Snakefile
 # seg_targets:        defined in Snakefile
-# SAMPLE_IDS:         defined in Snakefile
-# SAMPLES:            defined in Snakefile
-# xenium_ct_seg_dir:  defined in Snakefile
-# XENIUM_CT_SEG:      defined in Snakefile
+# xenium_ct_targets:  defined in Snakefile
 
 if "virtues" not in SEG_METHODS:
     raise WorkflowError("VirTues cell types read the logits of the VirTues segmentation: "
                         "add virtues to segmentation: methods")
-
-# samples imaged on Xenium (technology xenium) whose run has the XENIUM_CT_SEG segmentation (xenium_ct_seg_dir: Snakefile)
-VIRTUES_XENIUM_SAMPLE_IDS = [s for s in SAMPLE_IDS
-                             if SAMPLES[s]["panel_meta"]["technology"] == "xenium" and xenium_ct_seg_dir(s)]
 
 # segmentation methods labelled (cell_type_annotation: virtues: seg_methods, default every method)
 VIRTUES_CT_SEG_METHODS = step_seg_methods(config["cell_type_annotation"].get("virtues") or {})
@@ -64,15 +56,15 @@ use rule virtues_cell_types as virtues_cell_types_xenium with:
         # from segmentation_virtues (logits and class names)
         logits=results("segmentation/virtues/{sample_id}/class_logits.tif"),
         classes=results("segmentation/virtues/{sample_id}/classes.csv"),
-        # from xenium_cell_mask: 10x cells of the XENIUM_CT_SEG segmentation and their cell_ids
-        mask=results("dimensionality_reduction/xenium_" + XENIUM_CT_SEG + "/{sample_id}/cell_boundaries_mask.tif"),
-        cell_ids=results("dimensionality_reduction/xenium_" + XENIUM_CT_SEG + "/{sample_id}/cell_ids.csv"),
+        # from xenium_cell_mask: 10x cells of the ct_xenium_seg segmentation and their cell_ids
+        mask=results("dimensionality_reduction/xenium_{ct_xenium_seg}/{sample_id}/cell_boundaries_mask.tif"),
+        cell_ids=results("dimensionality_reduction/xenium_{ct_xenium_seg}/{sample_id}/cell_ids.csv"),
     output:
-        cell_types=results("cell_type_annotation/virtues/xenium_" + XENIUM_CT_SEG + "/{sample_id}/cell_types.csv"),
+        cell_types=results("cell_type_annotation/virtues/xenium_{ct_xenium_seg}/{sample_id}/cell_types.csv"),
     params:
         cell_ids=lambda wc, input: input.cell_ids,  # cell_id = 10x cell_id
     log:
-        results("cell_type_annotation/virtues/xenium_" + XENIUM_CT_SEG + "/{sample_id}/logs/virtues_cell_types.log")
+        results("cell_type_annotation/virtues/xenium_{ct_xenium_seg}/{sample_id}/logs/virtues_cell_types.log")
 
 # VirTues cell types of every method in VIRTUES_CT_SEG_METHODS (on its own samples), and of the Xenium cells
 # (samples imaged on Xenium)
@@ -80,5 +72,4 @@ rule virtues_all:
     input:
         seg_targets(results("cell_type_annotation/virtues/{seg_method}/{sample_id}/cell_types.csv"),
                     methods=VIRTUES_CT_SEG_METHODS),
-        expand(results("cell_type_annotation/virtues/xenium_" + XENIUM_CT_SEG + "/{sample_id}/cell_types.csv"),
-               sample_id=VIRTUES_XENIUM_SAMPLE_IDS),
+        xenium_ct_targets(results("cell_type_annotation/virtues/xenium_{ct_xenium_seg}/{sample_id}/cell_types.csv")),

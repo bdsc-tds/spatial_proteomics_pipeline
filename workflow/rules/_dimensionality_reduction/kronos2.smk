@@ -13,10 +13,10 @@
 # script:                 defined in Snakefile
 # GPU_PARTITION:          defined in Snakefile
 # GPU_EXTRA:              defined in Snakefile
-# XENIUM_CT_SEG:          defined in Snakefile
+# XENIUM_CT_SEGS:         defined in Snakefile
 # step_seg_methods:       defined in Snakefile
 # seg_targets:            defined in Snakefile
-# XENIUM_MASK_SAMPLE_IDS: defined in _dimensionality_reduction/xenium_cells.smk
+# xenium_ct_targets:      defined in Snakefile
 
 KRONOS2 = config["dimensionality_reduction"]["kronos2"]
 
@@ -84,20 +84,20 @@ use rule kronos2_embeddings as kronos2_embeddings_xenium with:
         markers=lambda wc: kronos2_markers(SAMPLES[wc.sample_id]["panel"]),
         # raw or background-subtracted image (source_image, Snakefile)
         image=source_image,
-        # from xenium_cell_mask: 10x cells of the XENIUM_CT_SEG segmentation and their cell_ids
-        mask=results("dimensionality_reduction/xenium_" + XENIUM_CT_SEG + "/{sample_id}/cell_boundaries_mask.tif"),
-        cell_ids=results("dimensionality_reduction/xenium_" + XENIUM_CT_SEG + "/{sample_id}/cell_ids.csv"),
+        # from xenium_cell_mask: 10x cells of the ct_xenium_seg segmentation and their cell_ids
+        mask=results("dimensionality_reduction/xenium_{ct_xenium_seg}/{sample_id}/cell_boundaries_mask.tif"),
+        cell_ids=results("dimensionality_reduction/xenium_{ct_xenium_seg}/{sample_id}/cell_ids.csv"),
         # Xenium only: saturation QC masks of the Xenium run (xenium_qc_mask)
         qc_mask=xenium_qc_mask,
     output:
-        embeddings=results("dimensionality_reduction/kronos2/xenium_" + XENIUM_CT_SEG + "/{sample_id}/cell_embeddings.h5"),
+        embeddings=results("dimensionality_reduction/kronos2/xenium_{ct_xenium_seg}/{sample_id}/cell_embeddings.h5"),
     params:
         model_dir=KRONOS2["model_dir"],
         box_size=KRONOS2["box_size"],
         cell_ids=lambda wc, input: input.cell_ids,  # cell_id = 10x cell_id
         qc_mask=lambda wc: f"--qc_mask {xenium_qc_mask(wc)}" if xenium_qc_mask(wc) else "",
     log:
-        results("dimensionality_reduction/kronos2/xenium_" + XENIUM_CT_SEG + "/{sample_id}/logs/kronos2_embeddings.log")
+        results("dimensionality_reduction/kronos2/xenium_{ct_xenium_seg}/{sample_id}/logs/kronos2_embeddings.log")
 
 # KRONOS2 embeddings of every method in KRONOS2_SEG_METHODS (on its own samples), and of the Xenium cells
 # (samples imaged on Xenium)
@@ -105,5 +105,4 @@ rule kronos2_embeddings_all:
     input:
         seg_targets(results("dimensionality_reduction/kronos2/{seg_method}/{sample_id}/cell_embeddings.h5"),
                     methods=KRONOS2_SEG_METHODS),
-        expand(results("dimensionality_reduction/kronos2/xenium_" + XENIUM_CT_SEG + "/{sample_id}/cell_embeddings.h5"),
-               sample_id=XENIUM_MASK_SAMPLE_IDS),
+        xenium_ct_targets(results("dimensionality_reduction/kronos2/xenium_{ct_xenium_seg}/{sample_id}/cell_embeddings.h5")),

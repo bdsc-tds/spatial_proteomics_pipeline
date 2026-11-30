@@ -14,9 +14,8 @@
 # VIRTUES:                defined in _segmentation/virtues.smk
 # VIRTUES_GPU_PARTITION:  defined in Snakefile
 # GPU_EXTRA:              defined in Snakefile
-# XENIUM_CT_SEG:          defined in Snakefile
-# SAMPLE_IDS:             defined in Snakefile
-# XENIUM_MASK_SAMPLE_IDS: defined in _dimensionality_reduction/xenium_cells.smk
+# XENIUM_CT_SEGS:         defined in Snakefile
+# xenium_ct_targets:      defined in Snakefile
 
 if "virtues" not in SEG_METHODS:
     raise WorkflowError("VirTues embeddings read the inputs prepared by the VirTues segmentation rules: "
@@ -84,18 +83,18 @@ use rule virtues_embeddings as virtues_embeddings_xenium with:
         embeddings=lambda wc: results(f"segmentation/virtues/panels/{SAMPLES[wc.sample_id]['panel']}/marker_embeddings.pt"),
         # raw or background-subtracted image (source_image, Snakefile): its size only
         image=source_image,
-        # from xenium_cell_mask: 10x cells of the XENIUM_CT_SEG segmentation and their cell_ids
-        mask=results("dimensionality_reduction/xenium_" + XENIUM_CT_SEG + "/{sample_id}/cell_boundaries_mask.tif"),
-        cell_ids=results("dimensionality_reduction/xenium_" + XENIUM_CT_SEG + "/{sample_id}/cell_ids.csv"),
+        # from xenium_cell_mask: 10x cells of the ct_xenium_seg segmentation and their cell_ids
+        mask=results("dimensionality_reduction/xenium_{ct_xenium_seg}/{sample_id}/cell_boundaries_mask.tif"),
+        cell_ids=results("dimensionality_reduction/xenium_{ct_xenium_seg}/{sample_id}/cell_ids.csv"),
     output:
-        embeddings=results("dimensionality_reduction/virtues/xenium_" + XENIUM_CT_SEG + "/{sample_id}/cell_embeddings.h5"),
+        embeddings=results("dimensionality_reduction/virtues/xenium_{ct_xenium_seg}/{sample_id}/cell_embeddings.h5"),
     params:
         model_dir=VIRTUES["model_dir"],
         model=VIRTUES["model"],
         blur_sigma=VIRTUES["blur_sigma"],
         cell_ids=lambda wc, input: input.cell_ids,  # cell_id = 10x cell_id
     log:
-        results("dimensionality_reduction/virtues/xenium_" + XENIUM_CT_SEG + "/{sample_id}/logs/virtues_embeddings.log")
+        results("dimensionality_reduction/virtues/xenium_{ct_xenium_seg}/{sample_id}/logs/virtues_embeddings.log")
 
 # VirTues embeddings of every method in VIRTUES_DR_SEG_METHODS (on its own samples), and of the Xenium cells
 # (samples imaged on Xenium)
@@ -103,5 +102,4 @@ rule virtues_embeddings_all:
     input:
         seg_targets(results("dimensionality_reduction/virtues/{seg_method}/{sample_id}/cell_embeddings.h5"),
                     methods=VIRTUES_DR_SEG_METHODS),
-        expand(results("dimensionality_reduction/virtues/xenium_" + XENIUM_CT_SEG + "/{sample_id}/cell_embeddings.h5"),
-               sample_id=XENIUM_MASK_SAMPLE_IDS),
+        xenium_ct_targets(results("dimensionality_reduction/virtues/xenium_{ct_xenium_seg}/{sample_id}/cell_embeddings.h5")),
