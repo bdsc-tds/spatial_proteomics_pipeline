@@ -15,7 +15,9 @@ image_preparation_dir = results("image_preparation/{sample_id}/")
 rule prepare_dapi:
     input:
         script=script("_image_preparation/prepare_dapi.py"),
-        image=source_image,
+        # ancient: background subtraction leaves the nuclear (registration) channel untouched, so its rerun does not
+        # redo the DAPI and the alignment to Xenium
+        image=lambda wc: ancient(source_image(wc)),
     output:
         channels=image_preparation_dir + "channels.csv",
         dapi=image_preparation_dir + "dapi.ome.tif",
