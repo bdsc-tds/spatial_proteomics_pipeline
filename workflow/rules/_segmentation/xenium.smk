@@ -35,8 +35,9 @@ rule import_xenium_mask:
         nuclei=xenium_mask_file("nuclei_boundaries_mask.tif"),
         cytoplasm=xenium_mask_file("cytoplasm_boundaries_mask.tif"),
         cell_ids=xenium_mask_file("cell_ids.csv"),
-        # raw or background-subtracted image (source_image, Snakefile): its size only
-        image=source_image,
+        # raw or background-subtracted image (source_image, Snakefile): its size only, so ancient: a rerun of
+        # background subtraction (same grid) does not re-import the masks
+        image=lambda wc: ancient(source_image(wc)),
     output:
         cells=xenium_seg_dir + "cell_boundaries_mask.tif",
         nuclei=xenium_seg_dir + "nuclei_boundaries_mask.tif",
