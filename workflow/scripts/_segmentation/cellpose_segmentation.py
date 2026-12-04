@@ -38,7 +38,7 @@ def parse_args():
     parser.add_argument("--image", required=True, help=f"segmentation input (OME-TIFF, channels {SEGMENTATION_NUCLEAR!r} and {SEGMENTATION_MEMBRANE!r})")
     parser.add_argument("--model_dir", required=True, help="folder holding (or receiving) the downloaded Cellpose models")
     parser.add_argument("--model", required=True, help="whole-cell Cellpose model, run on membrane + nuclear (e.g. cyto3)")
-    parser.add_argument("--nuclear_model", required=True, help="nuclear Cellpose model, run on the nuclear signal (e.g. nuclei)")
+    parser.add_argument("--nuclear_model", required=True, help="nuclear Cellpose model, run on the nuclear signal alone (e.g. cyto3 or nuclei)")
     parser.add_argument("--diameter_um", required=True, type=parse_diameter, help=f"expected cell diameter (µm), or {AUTO!r} to estimate it")
     parser.add_argument("--nuclear_diameter_um", required=True, type=parse_diameter, help=f"expected nucleus diameter (µm), or {AUTO!r} to estimate it")
     parser.add_argument("--auto_diameter_range_um", type=float, nargs=2, default=[5, 25], metavar=("MIN", "MAX"),
