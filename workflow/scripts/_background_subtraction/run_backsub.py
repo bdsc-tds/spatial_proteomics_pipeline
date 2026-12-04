@@ -72,13 +72,16 @@ def generate_markers_csv(
     instrument_af = instrument_af_subtracted(df.loc[markers, "marker_name"])
 
     # the background of each marker: none if the instrument already subtracted the AF, else the AF
-    # image of the marker's filter (exposure ratio as factor, computed by backsub)
+    # image of the marker's filter (exposure ratio as factor, computed by backsub). Markers of a filter
+    # with no AF image in the export (e.g. FITC) are kept without subtraction
     df["background"] = None
     if not instrument_af:
-        missing = sorted(set(df.loc[markers, "Filter"] + "-autof") - set(df.loc[af, "marker_name"]))
-        if missing:
-            raise ValueError(f"AF channels missing from {img_path}: {missing}")
-        df.loc[markers, "background"] = df.loc[markers, "Filter"] + "-autof"
+        af_image = df["Filter"] + "-autof"
+        has_af = markers & af_image.isin(df.loc[af, "marker_name"])
+        no_af = df.loc[markers & ~has_af, "marker_name"].tolist()
+        if no_af:
+            print(f"WARNING: no AF image for the filter of {no_af} in {img_path}, not subtracted")
+        df.loc[has_af, "background"] = af_image[has_af]
     print(f"instrument AF subtracted: {instrument_af} -> "
           f"{'no subtraction' if instrument_af else 'subtracting the AF image of each filter'}")
 
