@@ -83,7 +83,7 @@ on every segmentation method unless its block has a `seg_methods:` list (`cell_t
 `cell_type_annotation: virtues:`, `dimensionality_reduction: kronos2:` / `virtues:`).
 
 Cellpose's `diameter_um` / `nuclear_diameter_um` take a number (µm) or `auto`. With `auto` the diameter is
-estimated once per sample by Cellpose's size models (cyto3 and nuclei) on the 8 crops of 500 µm with the most nuclear
+estimated once per sample by the size models of the configured Cellpose models on the 8 crops of 500 µm with the most nuclear
 signal; the median over the crops, clamped to `auto_diameter_range_um` / `auto_nuclear_diameter_range_um`, is
 passed to SPACEc as a fixed diameter for the whole image. The values used are written to
 `segmentation/cellpose/{sample_id}/diameters.json`.

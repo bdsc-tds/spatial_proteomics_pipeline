@@ -13,6 +13,7 @@
 # run_rules_cell_type_annotation:     defined in cell_type_annotation.smk ({} in Snakefile when the step is off)
 # run_rules_dimensionality_reduction: defined in dimensionality_reduction.smk ({} in Snakefile when the step is off)
 
+import functools
 import os
 import re
 import shlex
@@ -136,14 +137,36 @@ def xenium_qc_mask(wildcards):
     return xenium_run_dir(wildcards.sample_id) + "/aux_outputs/morphology_focus_qc_masks/ch0000_dapi.ome.tif"
 
 
-# Xenium segmentation whose cells also get cell types and embeddings (config cell_type_annotation: xenium_segmentation)
-XENIUM_CT_SEG = config["cell_type_annotation"].get("xenium_segmentation", "10x_mm_5um")
+# Xenium segmentations whose cells also get cell types and embeddings (config cell_type_annotation:
+# xenium_segmentation, one name or a list), each in its own xenium_{seg} folder
+_xenium_ct_seg = config["cell_type_annotation"].get("xenium_segmentation", "10x_mm_5um")
+XENIUM_CT_SEGS = list(dict.fromkeys([_xenium_ct_seg] if isinstance(_xenium_ct_seg, str) else _xenium_ct_seg))
 
 
-def xenium_ct_seg_dir(sample_id):
-    """Output folder of the XENIUM_CT_SEG segmentation of the sample's Xenium run (read_xenium_sample path), or None."""
+@functools.lru_cache(maxsize=None)
+def xenium_run_segmentations(run_dir):
+    """xenium_segmentations of one Xenium run, globbed once per run."""
+    return xenium_segmentations(run_dir)
+
+
+def xenium_ct_seg_dir(sample_id, seg):
+    """Output folder of segmentation seg of the sample's Xenium run (read_xenium_sample path), or None."""
     d = xenium_run_dir(sample_id)
-    return xenium_segmentations(d).get(XENIUM_CT_SEG, (None, None))[0] if d else None
+    return xenium_run_segmentations(d).get(seg, (None, None))[0] if d else None
+
+
+# samples imaged on Xenium (technology xenium) whose run has each of XENIUM_CT_SEGS
+XENIUM_CT_SAMPLE_IDS = {seg: [s for s in SAMPLE_IDS
+                              if SAMPLES[s]["panel_meta"]["technology"] == "xenium" and xenium_ct_seg_dir(s, seg)]
+                        for seg in XENIUM_CT_SEGS}
+
+
+def xenium_ct_targets(pattern, sample_ids=None, **wildcards):
+    """pattern expanded over (ct_xenium_seg, sample) pairs of each of XENIUM_CT_SEGS' own samples, optionally
+    within sample_ids."""
+    return [t for seg in XENIUM_CT_SEGS
+            for t in expand(pattern, ct_xenium_seg=seg, **wildcards,
+                            sample_id=[s for s in XENIUM_CT_SAMPLE_IDS[seg] if sample_ids is None or s in sample_ids])]
 
 
 # segmentation methods, also expanded by the alignment, cell type annotation and embedding rules. config
@@ -153,9 +176,10 @@ SEG_FILES = config["segmentation"]["methods"]
 XENIUM_SEG_CONFIG = (config["segmentation"].get("xenium") or {}) if "xenium" in SEG_FILES else {}
 XENIUM_SEG_NAMES = XENIUM_SEG_CONFIG.get("segmentations") or []
 SEG_METHODS = [m for m in SEG_FILES if m != "xenium"] + [f"xenium_{s}" for s in XENIUM_SEG_NAMES]
-# a method must not take the folder name of the 10x-cell variants (xenium_{XENIUM_CT_SEG}): both would write it
-if f"xenium_{XENIUM_CT_SEG}" in SEG_METHODS:
-    raise WorkflowError(f"segmentation: xenium: segmentations must not contain {XENIUM_CT_SEG}, the "
+# a method must not take the folder name of a 10x-cell variant (xenium_{seg} of XENIUM_CT_SEGS): both would write it
+_clash = [seg for seg in XENIUM_CT_SEGS if f"xenium_{seg}" in SEG_METHODS]
+if _clash:
+    raise WorkflowError(f"segmentation: xenium: segmentations must not contain {_clash}, listed in "
                         "cell_type_annotation: xenium_segmentation (same output folders)")
 
 
@@ -169,7 +193,7 @@ def xenium_seg_sample_ids(seg):
         raise WorkflowError(f"segmentation: xenium: samples: not in the samples: {_unknown}")
     picked = [s for s in XENIUM_SAMPLE_IDS if not selected or s in selected or s.split("/")[-1] in selected]
     # only samples whose Xenium run has that segmentation
-    return [s for s in picked if seg in xenium_segmentations(SAMPLES[s]["xenium"])]
+    return [s for s in picked if seg in xenium_run_segmentations(SAMPLES[s]["xenium"])]
 
 
 # what each method provides: its mask compartments and the samples it exists for
@@ -209,6 +233,8 @@ def seg_targets(pattern, methods=None, sample_ids=None, **wildcards):
 
 wildcard_constraints:
     seg_method="|".join(re.escape(m) for m in SEG_METHODS),
+    # 10x-cell variants (xenium_{ct_xenium_seg} folders); {xenium_seg} is the segmentation: xenium wildcard
+    ct_xenium_seg="|".join(re.escape(s) for s in XENIUM_CT_SEGS) or "(?!)",
 
 # a step switched off (config run:) is not loaded: the steps after it read its existing outputs as
 # plain input files (never re-run, missing input error if absent). Background subtraction is always

@@ -7,6 +7,23 @@ import pandas as pd
 from backsub import metadata2markers
 from pathlib import Path
 
+# AF images of a COMET export, one per filter
+AF_CHANNELS = ["TRITC-autof", "Cy5-autof"]
+# suffix of the markers of an export the instrument already AF-subtracted
+AF_SUFFIX = r" - (?:TRITC|Cy5)-autof$"
+
+
+def instrument_af_subtracted(marker_names: pd.Series) -> bool:
+    """True if the instrument already subtracted the AF: every marker name ends in " - <filter>-autof".
+
+    Plain names (no suffix) mean a raw export; a mix of both is an error.
+    """
+    suffixed = marker_names.str.contains(AF_SUFFIX, regex=True)
+    if suffixed.any() and not suffixed.all():
+        raise ValueError(f"some markers carry the AF suffix and some do not: {marker_names.tolist()}")
+    return bool(suffixed.all())
+
+
 def generate_markers_csv(
     input_img: str,
     output_dir: str,
@@ -46,23 +63,34 @@ def generate_markers_csv(
         registration_filter=registration_filter,
     )
 
-    # if marker_name contains TRICT-autof set background to TRITC-autof and if marker_name contains Cy5-autof set background to Cy5-autof
-    df.loc[df["marker_name"].str.contains("TRITC-autof"), "background"] = "TRITC-autof"
-    df.loc[df["marker_name"].str.contains("Cy5-autof"), "background"] = "Cy5-autof"
+    # drop the AF images (<filter>-autof) and the elution channels from the output
+    af = df["marker_name"].isin(AF_CHANNELS)
+    df.loc[af | df["marker_name"].str.contains("elu"), "remove"] = "TRUE"
 
-    # set remove to true on channels where names = "TRITC-autof" and "Cy5-autof" and background to the None
-    df.loc[df["marker_name"].isin(["TRITC-autof", "Cy5-autof"]), "remove"] = "TRUE"
-    df.loc[df["marker_name"].isin(["TRITC-autof", "Cy5-autof"]), "background"] = None
+    # markers: kept channels that are not the registration (DAPI) channel
+    markers = (df["remove"] != "TRUE") & (df["Filter"] != registration_filter)
+    instrument_af = instrument_af_subtracted(df.loc[markers, "marker_name"])
 
-    # remove markers with names containing "elu" and set remove to true
-    df.loc[df["marker_name"].str.contains("elu"), "remove"] = "TRUE"
+    # the background of each marker: none if the instrument already subtracted the AF, else the AF
+    # image of the marker's filter (exposure ratio as factor, computed by backsub). Markers of a filter
+    # with no AF image in the export (e.g. FITC) are kept without subtraction
+    df["background"] = None
+    if not instrument_af:
+        af_image = df["Filter"] + "-autof"
+        has_af = markers & af_image.isin(df.loc[af, "marker_name"])
+        no_af = df.loc[markers & ~has_af, "marker_name"].tolist()
+        if no_af:
+            print(f"WARNING: no AF image for the filter of {no_af} in {img_path}, not subtracted")
+        df.loc[has_af, "background"] = af_image[has_af]
+    print(f"instrument AF subtracted: {instrument_af} -> "
+          f"{'no subtraction' if instrument_af else 'subtracting the AF image of each filter'}")
 
     # rename the kept channels: strip the " - TRITC-autof" / " - Cy5-autof" suffix of instrument
     # AF-subtracted exports, then map to the clean name; backsub writes these names into the output.
     # The background channels keep their names, backsub finds them by exact name
     if channel_names is not None:
         mapping = pd.read_csv(channel_names).set_index("raw_name")["channel_name"]
-        base = df["marker_name"].str.replace(r" - (TRITC|Cy5)-autof$", "", regex=True)
+        base = df["marker_name"].str.replace(AF_SUFFIX, "", regex=True)
         kept = df["remove"] != "TRUE"
         unmapped = sorted(set(base[kept]) - set(mapping.index))
         if unmapped:

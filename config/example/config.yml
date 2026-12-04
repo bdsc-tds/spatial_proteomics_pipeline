@@ -42,7 +42,9 @@ segmentation:
     # Cellpose 3 models, downloaded there on first use
     model_dir: resources/models/cellpose
     model: cyto3          # whole-cell model, run on membrane + nuclear
-    nuclear_model: nuclei # nuclear model, run on the nuclear signal
+    # nuclear model, run on the nuclear signal alone: cyto3 also segments nuclei and does better than the nuclei
+    # model on dense tissue (packed, elongated or dim nuclei)
+    nuclear_model: cyto3
     # expected diameters (µm, converted to pixels with the image's pixel size), or auto: estimated once per sample
     # with Cellpose's size models on tissue-rich crops and clamped to the ranges below (values used: diameters.json)
     diameter_um: auto           # e.g. 10
@@ -83,8 +85,9 @@ xenium_alignment:
 
 cell_type_annotation:
   methods: [tacit, virtues]  # one rule file each (workflow/rules/_cell_type_annotation/{method}.smk); virtues labels every mask (cell_type_annotation: virtues: seg_methods, default all) and the Xenium cells
-  # Xenium segmentation (processed/segmentation/{seg} of xenium_analysis_pipeline) whose cells also get
-  # cell types and embeddings, for panels with _technology: xenium
+  # Xenium segmentation(s) (processed/segmentation/{seg} of xenium_analysis_pipeline) whose cells also get
+  # cell types and embeddings, for panels with _technology: xenium; one name or a list (e.g. [10x_mm_5um, 10x_5um]),
+  # each written to xenium_{seg}/ folders
   xenium_segmentation: 10x_mm_5um
   # signature per panel: signatures/{panel}.csv next to this file (cell_type, then one column per marker)
   tacit:
