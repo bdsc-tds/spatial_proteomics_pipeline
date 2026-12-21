@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# Build the pipeline's pixi container (default / spacec / tacit / gpu / snakemake environments):
+# Build the pipeline's pixi container (default / spacec / tacit / gpu / cellpose-sam / snakemake environments):
 #   sbatch reproducibility/build_container.sh
 # The image is written to OUTPUT_DIR (default: resources/ in the repository; override with
 # OUTPUT_DIR=/path sbatch ...), which must match `containers: pixi:` in the dataset config. The build
