@@ -26,7 +26,7 @@ run:
   dimensionality_reduction: true  # per-cell embeddings of every mask, for each method in dimensionality_reduction: methods
 
 segmentation:
-  methods: [mesmer, cellpose, instanseg, virtues]  # one rule file each (workflow/rules/_segmentation/{method}.smk)
+  methods: [mesmer, cellpose, cellpose_sam, instanseg, virtues]  # one rule file each (workflow/rules/_segmentation/{method}.smk)
   # optional: Xenium segmentations as segmentation methods (xenium_{seg}), for samples with a Xenium run. The 10x
   # cells are warped onto the proteomics image grid outside the pipeline; add xenium to methods to import them
   xenium:
@@ -51,6 +51,19 @@ segmentation:
     nuclear_diameter_um: auto   # e.g. 6
     auto_diameter_range_um: [5, 25]
     auto_nuclear_diameter_range_um: [4, 15]
+  cellpose_sam:
+    # Cellpose-SAM (Cellpose 4) weights, downloaded there on first use. One model, two inputs per chunk:
+    # [nuclear, membrane, 0] for cells and [nuclear, 0, 0] for nuclei (settings used: params.json)
+    model_dir: resources/models/cellpose_sam
+    model: cpsam_v2           # cpsam_v2 (June 2026, fewer spurious masks in low-contrast areas) or cpsam
+    flow_threshold: 0.4       # higher: more masks, less regular shapes
+    cellprob_threshold: 0.0   # higher: fewer masks in dim areas
+    percentile_region: image  # normalization percentiles over the whole image, or tissue (Otsu on the smoothed nuclear signal)
+    tile_norm_blocksize: 0    # 0: whole-image 1-99 percentiles for every chunk; 100-200: per-block normalization for very uneven brightness
+    batch_size: 32            # 256 x 256 network tiles per GPU batch: lower it if the GPU runs out of memory
+    diameter_um: null         # null: no rescaling (trained on 7.5-120 px cells); set it only for very large cells
+    chunk_px: 4096            # image chunk segmented at once; chunks are stitched by cell centroid
+    overlap_px: 128           # overlap of neighbouring chunks, more than 2 cell diameters
   instanseg:
     # InstanSeg models, downloaded there on first use; fluorescence_nuclei_and_cells segments nuclei and cells in one pass
     model_dir: resources/models/instanseg
@@ -102,7 +115,7 @@ cell_type_annotation:
   xenium_segmentation: 10x_mm_5um
   # signature per panel: signatures/{panel}.csv next to this file (cell_type, then one column per marker)
   tacit:
-    seg_methods: [mesmer, cellpose, instanseg]  # segmentation methods labelled (default: every method); the VirTues mask is left out
+    seg_methods: [mesmer, cellpose, cellpose_sam, instanseg]  # segmentation methods labelled (default: every method); the VirTues mask is left out
     cofactor: 150  # arcsinh(x / cofactor) of the proteomics intensities
     xenium_cofactor: 5  # same for 10x's protein intensities (TACIT on the Xenium cells of samples imaged on Xenium)
     r: 20          # clustering resolution (higher = more, smaller microclusters)
@@ -111,7 +124,7 @@ cell_type_annotation:
 dimensionality_reduction:
   methods: [kronos2, virtues]  # one rule file each (workflow/rules/_dimensionality_reduction/{method}.smk); virtues settings in segmentation: virtues
   kronos2:
-    seg_methods: [mesmer, cellpose, instanseg]  # segmentation methods embedded (default: every method); the VirTues mask is left out
+    seg_methods: [mesmer, cellpose, cellpose_sam, instanseg]  # segmentation methods embedded (default: every method); the VirTues mask is left out
     # channel -> KRONOS2 marker name per panel: kronos2/{panel}.csv next to this file (channel_name, kronos2_marker; blank = not used)
     # local copy of Hugging Face MahmoodLab/KRONOS2 (gated, CC BY-NC-ND 4.0): download it once with `hf download` (README)
     model_dir: resources/models/kronos2
@@ -119,5 +132,5 @@ dimensionality_reduction:
 
 gpu:
   available: true  # false: GPU rules run on the CPU partition
-  partition_name: gpu  # SLURM partition(s) for mesmer, cellpose, instanseg and kronos2 (comma-separated list allowed)
+  partition_name: gpu  # SLURM partition(s) for mesmer, cellpose, cellpose_sam, instanseg and kronos2 (comma-separated list allowed)
   virtues_partition_name: gpu  # VirTues needs flash-attn, i.e. Ampere or newer GPUs (e.g. A100, L40, H100)
