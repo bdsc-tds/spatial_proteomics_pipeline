@@ -51,10 +51,13 @@ rule prepare_dapi:
 rule prepare_segmentation_input:
     input:
         script=script("_image_preparation/prepare_segmentation_input.py"),
-        image=source_image,
+        # ancient: a backsub rerun does not redo the segmentation input and the masks; force with
+        # -R prepare_segmentation_input after a backsub change that alters the images
+        image=lambda wc: ancient(source_image(wc)),
     output:
-        # deleted once all segmentation jobs have read it
-        segmentation_input=temp(image_preparation_dir + "segmentation_input.ome.tif"),
+        # kept (not temp): Snakemake honours ancient() only on an existing file, a deleted input rebuilt for a new
+        # segmentation method would redo the masks of every other method
+        segmentation_input=image_preparation_dir + "segmentation_input.ome.tif",
     params:
         nuclear_channels=lambda wc: shell_list(panel_meta(wc)["nuclear_channels"]),
         membrane_channels=lambda wc: shell_list(panel_meta(wc)["membrane_channels"]),

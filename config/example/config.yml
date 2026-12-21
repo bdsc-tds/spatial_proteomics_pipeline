@@ -83,6 +83,10 @@ segmentation:
     resolution_um: 1.0    # VirTues' training resolution, images are resampled to it
     upper_quantile: 0.99  # per-channel clipping inside the tissue before log1p (spora standardization)
     blur_sigma: 1.0       # 3 x 3 Gaussian blur after standardization (VirTues paper preprocessing; 0 = none)
+    # samples the per-panel channel mean / std come from (sample names, last level of the sample_id), taken from
+    # all experiments, not only the samples: subset; fixed, so adding samples does not redo VirTues on the samples
+    # already done. Every panel run needs at least one of them. Default (unset / empty): every sample run
+    # standardization_samples: [sample_a, sample_b]
 
 xenium_alignment:
   methods: [insitupy]

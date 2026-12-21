@@ -16,7 +16,8 @@ rule segmentation_cellpose_sam:
     input:
         script=script("_segmentation/cellpose_sam_segmentation.py"),
         # from prepare_segmentation_input
-        image=results("image_preparation/{sample_id}/segmentation_input.ome.tif"),
+        # ancient: a newer segmentation input (rebuilt for another method) does not redo existing masks
+        image=ancient(results("image_preparation/{sample_id}/segmentation_input.ome.tif")),
     output:
         cells=cellpose_sam_dir + "cell_boundaries_mask.tif",
         nuclei=cellpose_sam_dir + "nuclei_boundaries_mask.tif",

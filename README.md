@@ -168,7 +168,7 @@ profile (one job per rule, cluster-generic executor) and `--sdm apptainer`, and 
 database in `{output_path}/snkmt.db`. The profile is `profiles/slurm/`, unless `--profile <folder>` is
 passed or `SNAKEMAKE_PROFILE` is set, so a cluster-specific copy can be kept outside the repository.
 
-The GPU rules (Mesmer, Cellpose, VirTues, KRONOS2) run on the partitions set under `gpu:` in the config
+The GPU rules (Mesmer, Cellpose, Cellpose-SAM, InstanSeg, VirTues, KRONOS2) run on the partitions set under `gpu:` in the config
 (set `gpu: available: false` to run them on CPUs).
 
 ## Steps
@@ -177,7 +177,7 @@ The GPU rules (Mesmer, Cellpose, VirTues, KRONOS2) run on the partitions set und
 |---|---|---|
 | `image_preparation` | `prepare_dapi`, `prepare_segmentation_input` | Writes the channel table, a DAPI image for alignment and a two-channel (nuclear, membrane) segmentation input from the raw image. |
 | `background_subtraction` | `background_subtraction` | COMET only: subtracts the autofluorescence channels with [backsub](https://pypi.org/project/backsub/), and all later steps read the subtracted image. |
-| `segmentation` | `segmentation_{method}` / `import_xenium_mask`, `quantify_cells`, `mask_to_geojson_{method}` | Segments cells with each method in `segmentation: methods` (Mesmer, Cellpose 3, VirTues; Xenium segmentations imported as `xenium_{seg}`) and writes masks, per-cell mean intensities of every channel and GeoJSON outlines. |
+| `segmentation` | `segmentation_{method}` / `import_xenium_mask`, `quantify_cells`, `mask_to_geojson_{method}` | Segments cells with each method in `segmentation: methods` (Mesmer, Cellpose 3, Cellpose-SAM, InstanSeg, VirTues; Xenium segmentations imported as `xenium_{seg}`) and writes masks, per-cell mean intensities of every channel and GeoJSON outlines. |
 | `xenium_alignment` | `align_to_xenium_insitupy`, `refine_alignment_insitupy`, `plot_alignment` | Registers the proteomics DAPI onto the Xenium DAPI with [insitupy](https://github.com/SpatialPathology/InSituPy) (affine), optionally refines it locally (one residual shift per tile, thin-plate spline between them; `xenium_alignment: insitupy: refine`) and matches cells to Xenium cells (samples with a Xenium run only). |
 | `cell_type_annotation` | `tacit`, `plot_tacit_{seg_method}`, `tacit_xenium` | Assigns cell types with TACIT (`signatures/{panel}.csv`) to every segmentation method's cells, and to 10x's own cells for Xenium samples. |
 | `cell_type_annotation` | `virtues_cell_types`, `virtues_cell_types_xenium` | Assigns VirTues cell types (majority class of each cell's pixels in the VirTues segmentation head's cell type logits, None suppressed) to every segmentation method's cells, and to 10x's own cells for Xenium samples. |
@@ -186,7 +186,10 @@ The GPU rules (Mesmer, Cellpose, VirTues, KRONOS2) run on the partitions set und
 **VirTues** ([bunnelab/virtues](https://github.com/bunnelab/virtues)) needs an A100 GPU and a
 `virtues/{panel}.csv` next to the dataset config mapping each channel to its protein (`channel_name,
 uniprot_id`, blank = not used; DAPI as Histone H3 P68431). The weights and ESM-2 are downloaded to
-`segmentation: virtues: model_dir` on first use.
+`segmentation: virtues: model_dir` on first use. The per-panel channel mean / std come from every sample run, or from a
+fixed list set in `segmentation: virtues: standardization_samples` (sample names, from all experiments): then
+adding samples does not change the statistics or redo VirTues on the samples already done. Every panel run
+needs at least one of these samples.
 
 **KRONOS2** ([MahmoodLab/KRONOS2](https://huggingface.co/MahmoodLab/KRONOS2)) needs a `kronos2/{panel}.csv`
 next to the dataset config mapping each channel to a KRONOS2 marker (`channel_name, kronos2_marker`, blank =

@@ -34,6 +34,14 @@ if _missing_markers:
 wildcard_constraints:
     panel="|".join(re.escape(p) for p in VIRTUES_PANELS),
 
+# samples the panel's mean / std come from (sample names, last level of the sample_id; default: every sample run):
+# fixed, adding samples does not change the stats and redo VirTues on the samples already done
+_std_names = VIRTUES.get("standardization_samples") or []
+_unknown_std = sorted(set(_std_names) - {s.split("/")[-1] for s in SAMPLES})
+if _unknown_std:
+    raise WorkflowError(f"segmentation: virtues: standardization_samples: not in the experiments: {_unknown_std}")
+VIRTUES_STD_SAMPLE_IDS = [s for s in SAMPLES if s.split("/")[-1] in _std_names] if _std_names else SAMPLE_IDS
+
 # ESM-2 embedding of every protein of the panel (sequences from UniProt)
 rule virtues_marker_embeddings:
     input:
@@ -100,13 +108,14 @@ rule virtues_prepare_image:
         &> {log}
         """
 
-# mean and std of every channel over the tissue of all samples of the panel (spora's global statistics)
+# mean and std of every channel over the tissue of the panel's samples in VIRTUES_STD_SAMPLE_IDS (spora's global
+# statistics)
 rule virtues_standardization_stats:
     input:
         script=script("_segmentation/virtues_standardization_stats.py"),
         # from virtues_prepare_image
         stats=lambda wc: expand(results("segmentation/virtues/{sample_id}/channel_stats.csv"),
-                                sample_id=[s for s in SAMPLE_IDS if SAMPLES[s]["panel"] == wc.panel]),
+                                sample_id=[s for s in VIRTUES_STD_SAMPLE_IDS if SAMPLES[s]["panel"] == wc.panel]),
     output:
         stats=virtues_panel_dir + "standardization.csv",
     threads: 1
