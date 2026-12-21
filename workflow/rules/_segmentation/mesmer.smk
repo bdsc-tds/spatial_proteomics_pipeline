@@ -14,7 +14,8 @@ rule segmentation_mesmer:
     input:
         script=script("_segmentation/mesmer.py"),
         # from prepare_segmentation_input
-        image=results("image_preparation/{sample_id}/segmentation_input.ome.tif"),
+        # ancient: a newer segmentation input (rebuilt for another method) does not redo existing masks
+        image=ancient(results("image_preparation/{sample_id}/segmentation_input.ome.tif")),
     output:
         cells=mesmer_dir + "cell_boundaries_mask.tif",
         nuclei=mesmer_dir + "nuclei_boundaries_mask.tif",

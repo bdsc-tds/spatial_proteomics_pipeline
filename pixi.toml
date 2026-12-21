@@ -6,18 +6,20 @@ name = "spatial_proteomics_pipeline"
 platforms = ["linux-64", { name = "linux-64-cuda", platform = "linux-64", cuda = "12" }]
 version = "0.1.0"
 
-# five environments only:
+# six environments only:
 #   default   - everything except Mesmer (image preparation, backsub, quantification, insitupy
 #               alignment, plots, experiments.yml tooling)
 #   spacec    - Mesmer segmentation (deepcell / tensorflow 2.8 need python <3.11 and numpy <2)
 #   tacit     - TACIT cell type annotation (R only)
 #   gpu       - VirTues segmentation and marker embeddings (torch + flash-attn, CUDA 12)
+#   cellpose-sam - Cellpose-SAM segmentation (Cellpose 4, own torch + torchvision, CUDA 12)
 #   snakemake - the pipeline driver, kept small; runs outside the container (see run.sh)
 [environments]
 default = {features=["default"], platforms=["linux-64"]}
 spacec = {features=["spacec"], no-default-feature=true}
 tacit = {features=["tacit"], no-default-feature=true}
 gpu = {features=["gpu"], no-default-feature=true}
+cellpose-sam = {features=["cellpose-sam"], no-default-feature=true}
 snakemake = {features=["snakemake"], no-default-feature=true}
 
 [tasks]
@@ -179,6 +181,25 @@ instanseg-torch = "*"
 # VirTues from the git submodule external/virtues (pinned commit), installed editable like upstream's
 # `pip install -e .`: its pyproject packages only virtues/train.py, so a regular (git) install is empty
 virtues = { path = "external/virtues", editable = true }
+
+# Cellpose-SAM (cpsam_v2 model, github.com/MouseLand/cellpose): kept out of the gpu environment
+# because Cellpose needs torchvision, and no torchvision build on conda-forge matches gpu's torch
+# (a pypi torchvision fails at import on the conda torch)
+[feature.cellpose-sam]
+platforms = ["linux-64-cuda"]
+
+[feature.cellpose-sam.dependencies]
+python = "3.12.*"
+cuda-version = "12.*"
+pytorch-gpu = "*"
+torchvision = "*"
+numpy = ">=2"
+tifffile = "*"
+imagecodecs = "*"
+
+[feature.cellpose-sam.pypi-dependencies]
+# cpsam_v2 needs Cellpose >= 4.2, and conda-forge stops at 4.1
+cellpose = ">=4.2.1"
 
 [feature.snakemake]
 platforms = ["linux-64"]

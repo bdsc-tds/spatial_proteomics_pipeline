@@ -30,8 +30,9 @@ folder next to `raw/` (`output_path` in the config), one folder per analysis:
 processed/
   image_preparation/{sample_id}/                    channels.csv, dapi.ome.tif, segmentation_input.ome.tif, logs/
   background_subtraction/{sample_id}/               image.ome.tiff, markers.csv, markerout.csv, logs/
-  segmentation/{seg_method}/{sample_id}/            *_boundaries_mask.tif, feature_table.csv, *_boundaries.geojson, logs/  (mesmer, cellpose, virtues)
+  segmentation/{seg_method}/{sample_id}/            *_boundaries_mask.tif, feature_table.csv, *_boundaries.geojson, logs/  (mesmer, cellpose, cellpose_sam, instanseg, virtues)
   segmentation/cellpose/{sample_id}/                + diameters.json (cell and nucleus diameters used, estimated or from the config)
+  segmentation/cellpose_sam/{sample_id}/            + params.json (Cellpose version, settings, normalization percentiles, cell counts)
   segmentation/virtues/{sample_id}/                 + image_1um.npy, channel_stats.csv (cell mask only, no nuclei / cytoplasm)
   segmentation/virtues/panels/{panel}/              marker_embeddings.pt, standardization.csv
   xenium_alignment/insitupy/max_width_{max_width}/{sample_id}/  affine_matrix.csv, local_refinement/control_points.csv, {seg_method}_cell_matches.csv, figures/, logs/
@@ -87,6 +88,13 @@ estimated once per sample by the size models of the configured Cellpose models o
 signal; the median over the crops, clamped to `auto_diameter_range_um` / `auto_nuclear_diameter_range_um`, is
 passed to SPACEc as a fixed diameter for the whole image. The values used are written to
 `segmentation/cellpose/{sample_id}/diameters.json`.
+
+Cellpose-SAM (`cellpose_sam`, Cellpose 4, `cpsam_v2` by default) has one output head, so cells and nuclei come from
+two eval calls on one loaded model: `[nuclear, membrane, 0]` and `[nuclear, 0, 0]`. Whole slides are cut into
+chunks of `chunk_px` overlapping by `overlap_px`; each chunk keeps the objects whose centroid lies in its own part of
+the overlap, with no seam merging. Every chunk is scaled with the 1-99 percentiles of the whole image (Cellpose's `lowhigh`), unless
+`tile_norm_blocksize` > 0. No diameter is needed (`diameter_um: null`). The settings, percentiles and counts are
+written to `segmentation/cellpose_sam/{sample_id}/params.json`.
 
 Xenium segmentations can be added as segmentation methods `xenium_{seg}` (e.g. `xenium_10x_5um`), for samples
 with a Xenium run. The 10x cells are warped onto the proteomics image grid outside the pipeline; the pipeline
@@ -160,7 +168,7 @@ profile (one job per rule, cluster-generic executor) and `--sdm apptainer`, and 
 database in `{output_path}/snkmt.db`. The profile is `profiles/slurm/`, unless `--profile <folder>` is
 passed or `SNAKEMAKE_PROFILE` is set, so a cluster-specific copy can be kept outside the repository.
 
-The GPU rules (Mesmer, Cellpose, VirTues, KRONOS2) run on the partitions set under `gpu:` in the config
+The GPU rules (Mesmer, Cellpose, Cellpose-SAM, InstanSeg, VirTues, KRONOS2) run on the partitions set under `gpu:` in the config
 (set `gpu: available: false` to run them on CPUs).
 
 ## Steps
@@ -169,7 +177,7 @@ The GPU rules (Mesmer, Cellpose, VirTues, KRONOS2) run on the partitions set und
 |---|---|---|
 | `image_preparation` | `prepare_dapi`, `prepare_segmentation_input` | Writes the channel table, a DAPI image for alignment and a two-channel (nuclear, membrane) segmentation input from the raw image. |
 | `background_subtraction` | `background_subtraction` | COMET only: subtracts the autofluorescence channels with [backsub](https://pypi.org/project/backsub/), and all later steps read the subtracted image. |
-| `segmentation` | `segmentation_{method}` / `import_xenium_mask`, `quantify_cells`, `mask_to_geojson_{method}` | Segments cells with each method in `segmentation: methods` (Mesmer, Cellpose 3, VirTues; Xenium segmentations imported as `xenium_{seg}`) and writes masks, per-cell mean intensities of every channel and GeoJSON outlines. |
+| `segmentation` | `segmentation_{method}` / `import_xenium_mask`, `quantify_cells`, `mask_to_geojson_{method}` | Segments cells with each method in `segmentation: methods` (Mesmer, Cellpose 3, Cellpose-SAM, InstanSeg, VirTues; Xenium segmentations imported as `xenium_{seg}`) and writes masks, per-cell mean intensities of every channel and GeoJSON outlines. |
 | `xenium_alignment` | `align_to_xenium_insitupy`, `refine_alignment_insitupy`, `plot_alignment` | Registers the proteomics DAPI onto the Xenium DAPI with [insitupy](https://github.com/SpatialPathology/InSituPy) (affine), optionally refines it locally (one residual shift per tile, thin-plate spline between them; `xenium_alignment: insitupy: refine`) and matches cells to Xenium cells (samples with a Xenium run only). |
 | `cell_type_annotation` | `tacit`, `plot_tacit_{seg_method}`, `tacit_xenium` | Assigns cell types with TACIT (`signatures/{panel}.csv`) to every segmentation method's cells, and to 10x's own cells for Xenium samples. |
 | `cell_type_annotation` | `virtues_cell_types`, `virtues_cell_types_xenium` | Assigns VirTues cell types (majority class of each cell's pixels in the VirTues segmentation head's cell type logits, None suppressed) to every segmentation method's cells, and to 10x's own cells for Xenium samples. |
@@ -178,7 +186,10 @@ The GPU rules (Mesmer, Cellpose, VirTues, KRONOS2) run on the partitions set und
 **VirTues** ([bunnelab/virtues](https://github.com/bunnelab/virtues)) needs an A100 GPU and a
 `virtues/{panel}.csv` next to the dataset config mapping each channel to its protein (`channel_name,
 uniprot_id`, blank = not used; DAPI as Histone H3 P68431). The weights and ESM-2 are downloaded to
-`segmentation: virtues: model_dir` on first use.
+`segmentation: virtues: model_dir` on first use. The per-panel channel mean / std come from every sample run, or from a
+fixed list set in `segmentation: virtues: standardization_samples` (sample names, from all experiments): then
+adding samples does not change the statistics or redo VirTues on the samples already done. Every panel run
+needs at least one of these samples.
 
 **KRONOS2** ([MahmoodLab/KRONOS2](https://huggingface.co/MahmoodLab/KRONOS2)) needs a `kronos2/{panel}.csv`
 next to the dataset config mapping each channel to a KRONOS2 marker (`channel_name, kronos2_marker`, blank =

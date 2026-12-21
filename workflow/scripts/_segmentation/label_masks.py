@@ -1,6 +1,7 @@
 """Write the cell, nuclei and cytoplasm label masks of a segmentation method, all sharing cell_id.
 
-Shared by the segmentation scripts (mesmer.py, cellpose.py) so that every method hands the same
+Shared by the segmentation scripts (mesmer.py, cellpose_segmentation.py, cellpose_sam_segmentation.py,
+instanseg_segmentation.py) so that every method hands the same
 three masks to quantify_cells and mask_to_geojson. Masks are written as tiled, deflate-compressed
 TIFFs (int32), which downstream steps read lazily tile by tile and QuPath / napari open directly.
 """
