@@ -506,6 +506,7 @@ for path in dict.fromkeys(args.signatures):
 for i, sample_id in enumerate(args.sample_ids):
     print(f"{sample_id} ({i + 1}/{len(args.sample_ids)})", flush=True)
     sample_dir = os.path.dirname(args.out_sample_fractions[i])
+    os.makedirs(sample_dir, exist_ok=True)
     title = sample_label(sample_id)
     sub = df[df["sample_id"] == sample_id]
     unit_scale = scale_y_continuous(expand=[0, 0, 0.01, 0], limits=(0, 1))
