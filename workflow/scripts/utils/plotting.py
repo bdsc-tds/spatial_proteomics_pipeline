@@ -35,6 +35,8 @@ tissue_cols = {"CRC": "#5696E8",
 # malignant = reds. The trailing comments name the matching RNA cell type labels.
 TACIT_mm_cols = {# lymphoid
                  "T/NK cell": "#4A6FA5",                     # T_CD4, T_CD8, NK
+                 "CD4 T cell": "#2C4B70",                    # T_CD4
+                 "CD8 T cell": "#9DB4D6",                    # T_CD8
                  "B cell": "#5C5A93",                        # B_cell
                  "Plasma cell": "#38366B",                   # Plasma
                  # myeloid

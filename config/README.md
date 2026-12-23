@@ -7,6 +7,7 @@ One folder per dataset, holding a `config.yml`, its `experiments.yml` and the pe
   config.yml                  output_path, container, run: switches, method settings
   experiments.yml             samples (tissue -> panel -> donor -> [samples]) and per-panel metadata
   signatures/{panel}.csv      TACIT cell type signatures (cell_type, then one column per marker)
+  signatures/{panel}_{name}.csv  optional further signatures of a panel, each run as its own annotation
   virtues/{panel}.csv         channel -> UniProt ID for VirTues (channel_name, uniprot_id)
   kronos2/{panel}.csv         channel -> KRONOS2 marker (channel_name, kronos2_marker)
   channel_names/{panel}.csv   COMET only: raw channel name -> clean name after background subtraction
