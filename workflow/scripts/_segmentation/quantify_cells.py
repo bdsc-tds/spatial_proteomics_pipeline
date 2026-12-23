@@ -3,9 +3,9 @@
 Writes a feature table with one row per cell: cell_id, centroid (px and µm), area (px and µm²) and
 the mean intensity of every image channel (columns named after the markers), after removing each
 channel's pixel value offset from the image metadata (+100 on Xenium protein channels, 0 for DAPI,
-the morphology stains and every other technology), values below the offset kept negative. The image is read one
-channel plane at a time and the mask is processed in row blocks, so memory stays bounded for large
-images.
+the morphology stains and every other technology). Cell means below the offset are clipped to 0 (the mean
+itself is taken over the unclipped pixels). The image is read one channel plane at a time and the mask is
+processed in row blocks, so memory stays bounded for large images.
 
 With --qc_mask (Xenium only: aux_outputs/morphology_focus_qc_masks), pixels flagged in the channel's saturation QC
 mask are left out of the mean. A cell without any unflagged pixel gets 0.
@@ -108,14 +108,16 @@ def main():
             sys.exit(f"QC mask {qc.shape} and image {img.shape} differ in size")
         intensities = {}
         for c, name in enumerate(img.channel_names):
-            # raw plane, offset removed from the mean (mean(raw - offset) = mean(raw) - offset, values below the
-            # offset count as negative) so the plane stays in its integer dtype
+            # raw plane, offset removed from the mean (mean(raw - offset) = mean(raw) - offset) so the plane stays
+            # in its integer dtype; cell means below the offset are clipped to 0
             plane = img.read_channel(c, args.threads)
             offset = img.channel_offsets[c]
             if qc is None:
                 sums = blockwise_bincount(mask, n_labels, args.block_rows, lambda y0, y1: plane[y0:y1])
-                intensities[name] = sums[cells] / area[cells] - offset
-                print(f"channel {c + 1}/{img.n_channels}: {name} (offset {offset} removed)")
+                means = sums[cells] / area[cells] - offset
+                intensities[name] = np.maximum(means, 0)
+                print(f"channel {c + 1}/{img.n_channels}: {name} (offset {offset} removed; {int((means < 0).sum())} "
+                      f"cells with a negative mean clipped to 0)")
                 continue
 
             # sum and count of the pixels not flagged in the channel's QC mask
@@ -126,11 +128,12 @@ def main():
             # mean over unflagged pixels; a cell without any gets 0, the background level of XOA's
             # background-subtracted signal (NaN would void the whole marker in TACIT's z-score)
             with np.errstate(invalid="ignore", divide="ignore"):
-                intensities[name] = np.where(n_valid[cells] > 0, sums[cells] / n_valid[cells] - offset, 0.0)
+                means = np.where(n_valid[cells] > 0, sums[cells] / n_valid[cells] - offset, 0.0)
+            intensities[name] = np.maximum(means, 0)
             n_flagged = area[cells] - n_valid[cells]
             print(f"channel {c + 1}/{img.n_channels}: {name} (offset {offset} removed; {int(n_flagged.sum())} QC-flagged "
                   f"pixels in {int((n_flagged > 0).sum())} cells excluded, {int((n_valid[cells] == 0).sum())} cells "
-                  f"fully flagged set to 0)")
+                  f"fully flagged set to 0; {int((means < 0).sum())} cells with a negative mean clipped to 0)")
             del qc_plane
         if qc is not None:
             qc.close()
